@@ -14,12 +14,10 @@
 
 ## 실시간 검출 프로그램
 
-| 파일 | 설명 |
-|---|---|
-| [`camera.py`](camera.py) | 기본 버전. 누적 시간을 초 단위로 표시 |
-| [`camera2.py`](camera2.py) | 개선 버전. 시:분:초 표시, 그래프를 10프레임마다 갱신, half precision, 최대 검출 50개 |
+[`camera.py`](camera.py) 하나로 실행합니다.
 
 - 웹캠 입력을 1920×1080으로 설정하고 `imgsz=1920`으로 추론합니다.
+- 속도를 위해 half precision, 최대 검출 50개를 사용하고 그래프는 10프레임마다 갱신합니다.
 - 신뢰도 0.70 이상만 표시합니다. 남성은 파란색, 여성은 빨간색 박스입니다.
 - 화면 왼쪽에 누적 검출 시간 상위 4개 라벨의 막대 그래프와 나머지 목록, 오른쪽 위에 FPS를 표시합니다.
 - 누적 시간은 사람이 아니라 **라벨(성별-연령대)** 기준입니다.
@@ -32,7 +30,7 @@ NVIDIA GPU(CUDA)와 웹캠이 필요합니다. 사용하는 CUDA 버전에 맞�
 ```bash
 pip install torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu118
 pip install -r requirements.txt
-python camera2.py
+python camera.py
 ```
 
 `matplotlib` 3.10부터는 그래프 변환에 쓰는 `tostring_rgb()`가 없어 3.10 미만을 사용해야 합니다.
@@ -137,7 +135,6 @@ model.export(format="openvino")
 
 ```
 ├── camera.py         # 실시간 검출 프로그램
-├── camera2.py        # 실시간 검출 프로그램 (개선 버전)
 ├── requirements.txt
 ├── weights/          # best.pt, last.pt
 ├── assets/           # 학습 결과 그래프
