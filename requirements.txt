@@ -1,0 +1,4 @@
+ultralytics
+opencv-python
+matplotlib<3.10
+numpy

@@ -5,19 +5,50 @@
 이미지에서 **얼굴을 찾고 성별과 연령대를 함께 분류**하는 YOLO11m 객체 검출 모델입니다.
 
 - 클래스 24개 = 성별 2 (`female`, `male`) × 연령대 12 (0~59세, 5세 단위)
-- 모델 파일: [`weights/best.pt`](weights/best.pt) (약 40MB)
+- 웹캠 영상에서 실시간으로 검출하고, 라벨별 누적 검출 시간을 화면에 보여주는 프로그램 포함
+
+| 모델 파일 | 설명 |
+|---|---|
+| [`weights/best.pt`](weights/best.pt) | 검증 성능이 가장 좋았던 259 epoch (약 40MB) |
+| [`weights/last.pt`](weights/last.pt) | 마지막 359 epoch, 실시간 프로그램이 사용 (약 40MB) |
+
+## 실시간 검출 프로그램
+
+| 파일 | 설명 |
+|---|---|
+| [`camera.py`](camera.py) | 기본 버전. 누적 시간을 초 단위로 표시 |
+| [`camera2.py`](camera2.py) | 개선 버전. 시:분:초 표시, 그래프를 10프레임마다 갱신, half precision, 최대 검출 50개 |
+
+- 웹캠 입력을 1920×1080으로 설정하고 `imgsz=1920`으로 추론합니다.
+- 신뢰도 0.70 이상만 표시합니다. 남성은 파란색, 여성은 빨간색 박스입니다.
+- 화면 왼쪽에 누적 검출 시간 상위 4개 라벨의 막대 그래프와 나머지 목록, 오른쪽 위에 FPS를 표시합니다.
+- 누적 시간은 사람이 아니라 **라벨(성별-연령대)** 기준입니다.
+- `q`를 누르면 종료하며, 터미널에 라벨별 누적 시간 요약을 출력합니다.
+
+### 실행
+
+NVIDIA GPU(CUDA)와 웹캠이 필요합니다. 사용하는 CUDA 버전에 맞는 PyTorch를 먼저 설치한 뒤, 저장소 폴더에서 실행합니다.
+
+```bash
+pip install torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu118
+pip install -r requirements.txt
+python camera2.py
+```
+
+`matplotlib` 3.10부터는 그래프 변환에 쓰는 `tostring_rgb()`가 없어 3.10 미만을 사용해야 합니다.
 
 ## 성능
 
-검증(validation) 데이터 기준이며, `best.pt`가 저장된 259 epoch의 값입니다.
+검증(validation) 데이터 6,136장 기준입니다.
 
-| Precision | Recall | mAP50 | mAP50-95 |
-|:---:|:---:|:---:|:---:|
-| 0.905 | 0.880 | 0.939 | 0.832 |
+| 모델 | Precision | Recall | mAP50 | mAP50-95 |
+|---|:---:|:---:|:---:|:---:|
+| `best.pt` (259 epoch) | 0.905 | 0.880 | 0.939 | 0.832 |
+| `last.pt` (359 epoch) | 0.902 | 0.886 | 0.931 | 0.825 |
 
 ### 클래스별 정답률
 
-정규화 혼동 행렬의 대각선 값(실제 클래스를 맞게 예측한 비율)입니다.
+`best.pt`의 정규화 혼동 행렬 대각선 값(실제 클래스를 맞게 예측한 비율)입니다.
 
 | 연령대 | female | male |
 |:---:|:---:|:---:|
@@ -36,7 +67,7 @@
 
 오분류는 주로 인접한 연령대 사이에서 발생하며, 특히 여성 15~19세와 20~24세가 서로 자주 헷갈립니다. 0~4세는 성별 간 혼동(약 6%)이 있습니다.
 
-## 사용법
+## 이미지 추론
 
 ```bash
 pip install ultralytics
@@ -57,6 +88,14 @@ results[0].save("result.jpg")
 
 ## 학습 설정
 
+```python
+from ultralytics import YOLO
+
+model = YOLO("yolo11m.pt")
+model.train(data="data.yaml", epochs=400, imgsz=640, batch=24, lr0=0.0001)
+model.export(format="openvino")
+```
+
 | 항목 | 값 |
 |---|---|
 | 베이스 모델 | `yolo11m.pt` (사전학습 가중치) |
@@ -71,6 +110,7 @@ results[0].save("result.jpg")
 | 증강 | mosaic 1.0, fliplr 0.5, scale 0.5, translate 0.1, hsv (0.015, 0.7, 0.4), randaugment, erasing 0.4, close_mosaic 10 |
 | AMP / seed | True / 0 |
 | Ultralytics | 8.3.128 |
+| 학습 환경 | RTX 3060 12GB, Python 3.8.20, PyTorch 2.4.1 (CUDA 11.8) |
 
 전체 설정은 [`args.yaml`](args.yaml), epoch별 기록은 [`results.csv`](results.csv)에 있습니다.
 `args.yaml`의 `data` 경로는 학습 당시의 로컬 경로이며, 학습 데이터셋은 이 저장소에 포함되어 있지 않습니다.
@@ -96,7 +136,10 @@ results[0].save("result.jpg")
 ## 파일 구성
 
 ```
-├── weights/best.pt   # 학습된 모델
+├── camera.py         # 실시간 검출 프로그램
+├── camera2.py        # 실시간 검출 프로그램 (개선 버전)
+├── requirements.txt
+├── weights/          # best.pt, last.pt
 ├── assets/           # 학습 결과 그래프
 ├── args.yaml         # 학습 설정
 └── results.csv       # epoch별 지표
